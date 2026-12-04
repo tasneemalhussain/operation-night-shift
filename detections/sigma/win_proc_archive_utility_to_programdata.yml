@@ -1,0 +1,36 @@
+title: Archive Created By Built-in tar.exe In A Staging Folder
+id: 37b0e7aa-a7b8-4e81-9907-941bd07a283c
+status: experimental
+description: |
+  Detects the built-in Windows tar.exe creating an archive inside ProgramData or Users\Public,
+  a common local staging step before exfiltration ("Operation Night Shift": wuc_cache.zip).
+references:
+  - https://attack.mitre.org/techniques/T1560/001/
+  - https://attack.mitre.org/techniques/T1074/001/
+author: Tasneem Waleed
+date: 2026-11-30
+tags:
+  - attack.collection
+  - attack.t1560.001
+  - attack.t1074.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    Image|endswith: '\tar.exe'
+  selection_create:
+    CommandLine|contains:
+      - ' -c'
+      - ' -a'
+  selection_path:
+    CommandLine|contains:
+      - '\ProgramData\'
+      - '\Users\Public\'
+  filter_extract:
+    # Sigma matching is case-insensitive, so ' -c' above also matches the '-C <dir>' option of an extraction
+    CommandLine|contains: ' -x'
+  condition: all of selection_* and not filter_extract
+falsepositives:
+  - Backup or packaging scripts run by administrators
+level: medium

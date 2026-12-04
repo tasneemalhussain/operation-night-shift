@@ -1,0 +1,31 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261129175608
+Username: WORKGROUP\SYSTEM
+RunAs User: WORKGROUP\SYSTEM
+Configuration Name: 
+Machine: FIN-WS01 (Microsoft Windows NT 10.0.19045.0)
+Host Application: powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\ProgramData\WinUpdCache\sync.ps1
+Process ID: 556
+PSVersion: 5.1.19041.3803
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.3803
+BuildVersion: 10.0.19041.3803
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+**********************
+Command start time: 20261129175609
+**********************
+PS>CommandInvocation(sync.ps1): "sync.ps1"
+**********************
+Command start time: 20261129175613
+**********************
+PS>$global:?
+True
+**********************
+Windows PowerShell transcript end
+End time: 20261129175613
+**********************

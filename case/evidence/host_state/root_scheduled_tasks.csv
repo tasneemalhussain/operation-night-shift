@@ -1,0 +1,8 @@
+"TaskName","State","Author","Action"
+"MicrosoftEdgeUpdateTaskMachineCore","Running",,"C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe /c"
+"MicrosoftEdgeUpdateTaskMachineUA","Ready",,"C:\Program Files (x86)\Microsoft\EdgeUpdate\MicrosoftEdgeUpdate.exe /ua /installsource scheduler"
+"OneDrive Reporting Task-S-1-5-21-3093295615-878022802-510042919-1001","Ready","Microsoft Corporation","%localappdata%\Microsoft\OneDrive\OneDriveStandaloneUpdater.exe /reporting"
+"OneDrive Reporting Task-S-1-5-21-3093295615-878022802-510042919-1002","Ready","Microsoft Corporation","%localappdata%\Microsoft\OneDrive\OneDriveStandaloneUpdater.exe /reporting"
+"OneDrive Standalone Update Task-S-1-5-21-3093295615-878022802-510042919-1001","Ready","Microsoft Corporation","%localappdata%\Microsoft\OneDrive\OneDriveStandaloneUpdater.exe "
+"OneDrive Standalone Update Task-S-1-5-21-3093295615-878022802-510042919-1002","Ready","Microsoft Corporation","%localappdata%\Microsoft\OneDrive\OneDriveStandaloneUpdater.exe "
+"WindowsUpdateCacheSync","Ready","FIN-WS01\it.contractor","powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\ProgramData\WinUpdCache\sync.ps1"

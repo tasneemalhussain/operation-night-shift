@@ -1,0 +1,33 @@
+title: PowerShell Launched With Encoded Command
+id: f84e87a8-8874-4d49-b852-7291513cdff0
+status: experimental
+description: |
+  Detects powershell.exe started with -EncodedCommand or one of its accepted abbreviations
+  (-e, -ec, -en, -enc ...). Seen in "Operation Night Shift" as the first attacker action.
+references:
+  - https://attack.mitre.org/techniques/T1059/001/
+  - https://attack.mitre.org/techniques/T1027/010/
+author: Tasneem Waleed
+date: 2026-11-30
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.t1027.010
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    - Image|endswith: '\powershell.exe'
+    - OriginalFileName: 'PowerShell.EXE'
+  selection_cli:
+    CommandLine|contains:
+      - ' -e '
+      - ' -ec '
+      - ' -en '
+      - ' -enc '
+      - ' -encodedcommand '
+  condition: all of selection_*
+falsepositives:
+  - Management and deployment tools that legitimately pass encoded commands (e.g. SCCM, some installers)
+level: high

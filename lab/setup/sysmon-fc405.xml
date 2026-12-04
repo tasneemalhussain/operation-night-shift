@@ -1,0 +1,74 @@
+<!--
+  FC405 Operation Night Shift - Sysmon configuration for FIN-WS01
+  Purpose-built for this lab: log every process start, plus the file / registry / network
+  activity the scenario needs, while keeping noisy event types off.
+
+  Install:  Sysmon64.exe -accepteula -i sysmon-fc405.xml
+  Update:   Sysmon64.exe -c sysmon-fc405.xml
+  Show:     Sysmon64.exe -c
+-->
+<Sysmon schemaversion="4.50">
+  <HashAlgorithms>SHA256,MD5,IMPHASH</HashAlgorithms>
+  <CheckRevocation/>
+
+  <EventFiltering>
+
+    <!-- Event 1: Process creation - log everything except Splunk's own helper processes -->
+    <RuleGroup name="ProcessCreate" groupRelation="or">
+      <ProcessCreate onmatch="exclude">
+        <ParentImage condition="begin with">C:\Program Files\Splunk\</ParentImage>
+        <Image condition="begin with">C:\Program Files\Splunk\</Image>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- Event 3: Network connections made by script interpreters (expected: none in this scenario) -->
+    <RuleGroup name="NetworkConnect" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <Image condition="end with">\powershell.exe</Image>
+        <Image condition="end with">\pwsh.exe</Image>
+        <Image condition="end with">\cmd.exe</Image>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- Event 11: File creation in staging-prone and task folders, and script/archive files anywhere -->
+    <RuleGroup name="FileCreate" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="begin with">C:\ProgramData\</TargetFilename>
+        <TargetFilename condition="begin with">C:\Users\Public\</TargetFilename>
+        <TargetFilename condition="begin with">C:\Windows\System32\Tasks\</TargetFilename>
+        <TargetFilename condition="end with">.ps1</TargetFilename>
+        <TargetFilename condition="end with">.zip</TargetFilename>
+        <TargetFilename condition="end with">.7z</TargetFilename>
+        <TargetFilename condition="end with">.rar</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <!-- Events 12/13/14: Registry - scheduled task cache, local SAM account names, Run keys -->
+    <RuleGroup name="RegistryEvent" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\Schedule\TaskCache\</TargetObject>
+        <TargetObject condition="contains">\SAM\Domains\Account\Users\Names\</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\Run</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+
+    <!-- Events 19/20/21: WMI persistence - log all (very low volume) -->
+    <RuleGroup name="WmiEvent" groupRelation="or">
+      <WmiEvent onmatch="exclude"/>
+    </RuleGroup>
+
+    <!-- Event types switched OFF (empty include = log nothing) to keep the index readable -->
+    <RuleGroup name="Off_FileCreateTime" groupRelation="or"><FileCreateTime onmatch="include"/></RuleGroup>
+    <RuleGroup name="Off_ProcessTerminate" groupRelation="or"><ProcessTerminate onmatch="include"/></RuleGroup>
+    <RuleGroup name="Off_DriverLoad" groupRelation="or"><DriverLoad onmatch="include"/></RuleGroup>
+    <RuleGroup name="Off_ImageLoad" groupRelation="or"><ImageLoad onmatch="include"/></RuleGroup>
+    <RuleGroup name="Off_CreateRemoteThread" groupRelation="or"><CreateRemoteThread onmatch="include"/></RuleGroup>
+    <RuleGroup name="Off_RawAccessRead" groupRelation="or"><RawAccessRead onmatch="include"/></RuleGroup>
+    <RuleGroup name="Off_ProcessAccess" groupRelation="or"><ProcessAccess onmatch="include"/></RuleGroup>
+    <RuleGroup name="Off_FileCreateStreamHash" groupRelation="or"><FileCreateStreamHash onmatch="include"/></RuleGroup>
+    <RuleGroup name="Off_PipeEvent" groupRelation="or"><PipeEvent onmatch="include"/></RuleGroup>
+    <RuleGroup name="Off_DnsQuery" groupRelation="or"><DnsQuery onmatch="include"/></RuleGroup>
+    <RuleGroup name="Off_FileDelete" groupRelation="or"><FileDelete onmatch="include"/></RuleGroup>
+
+  </EventFiltering>
+</Sysmon>

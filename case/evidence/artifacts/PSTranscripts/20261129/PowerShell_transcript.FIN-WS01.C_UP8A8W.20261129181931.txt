@@ -1,0 +1,46 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261129181932
+Username: FIN-WS01\analyst
+RunAs User: FIN-WS01\analyst
+Configuration Name: 
+Machine: FIN-WS01 (Microsoft Windows NT 10.0.19045.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+Process ID: 7760
+PSVersion: 5.1.19041.3803
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.3803
+BuildVersion: 10.0.19041.3803
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+**********************
+Command start time: 20261129181937
+**********************
+PS C:\Windows\system32> cd C:\FC405_Kit\03_investigation
+
+**********************
+Command start time: 20261129181943
+**********************
+PS C:\FC405_Kit\03_investigation> Set-ExecutionPolicy -Scope Process Bypass -Force
+
+**********************
+Command start time: 20261129181951
+**********************
+PS C:\FC405_Kit\03_investigation> .\collect_evidence.ps1
+[1/4] Exporting event logs (EVTX)
+
+  + Security
+
+  + Microsoft-Windows-Sysmon/Operational
+
+  + Microsoft-Windows-PowerShell/Operational
+
+  + Windows PowerShell
+
+  + Microsoft-Windows-TaskScheduler/Operational
+
+  + System
+[2/4] Copying attacker artifacts

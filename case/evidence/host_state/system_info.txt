@@ -1,0 +1,10 @@
+﻿
+
+CsName             : FIN-WS01
+WindowsProductName : Windows 10 Pro
+OsVersion          : 10.0.19045
+OsBuildNumber      : 19045
+TimeZone           : (UTC-08:00) Pacific Time (US & Canada)
+
+
+

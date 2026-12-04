@@ -1,0 +1,193 @@
+``` ============================================================================================
+Incident Response - Operation Night Shift - investigation queries (Splunk SPL)
+Analyst: Tasneem Waleed | Host: FIN-WS01 | Index: fc405
+
+BEFORE YOU START
+ 1. Set your Splunk user time zone to UTC (your name, top right > Preferences > Time zone).
+    Every timestamp below and in the screenshots is then in UTC.
+ 2. Time picker: use the START_UTC / END_UTC values from lab\simulation\attack_window.txt,
+    widened by about 2 minutes either side (Advanced > Date & Time Range).
+ 3. Paste ONE query block at a time (each one starts at "index=fc405").
+ 4. Field names come from the Splunk Add-on for Microsoft Windows and the Splunk Add-on for Sysmon.
+    If a column is empty, click the event, choose "Show as raw text" and check the <Data Name='...'> spelling.
+
+Source names used below:
+  Security    source="XmlWinEventLog:Security"
+  Sysmon      source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+  PowerShell  source="XmlWinEventLog:Microsoft-Windows-PowerShell/Operational"
+  Tasks       source="XmlWinEventLog:Microsoft-Windows-TaskScheduler/Operational"
+============================================================================================ ```
+
+
+``` Q0 - Data check: is every telemetry source arriving? ```
+index=fc405 earliest=-7d
+| stats count AS events min(_time) AS first_seen max(_time) AS last_seen dc(EventCode) AS distinct_event_ids BY source
+| eval first_seen=strftime(first_seen,"%Y-%m-%d %H:%M:%S"), last_seen=strftime(last_seen,"%Y-%m-%d %H:%M:%S")
+| sort source
+
+
+``` Q1 - Session start: logons of the vendor account (4624). Note the TWO logon IDs created by UAC
+      (a filtered token and an elevated token, linked to each other). The elevated one runs the attack. ```
+index=fc405 source="XmlWinEventLog:Security" EventCode=4624 TargetUserName="it.contractor"
+| eval logon_id=lower(TargetLogonId), linked_logon_id=lower(TargetLinkedLogonId)
+| table _time host TargetUserName TargetUserSid LogonType logon_id linked_logon_id ElevatedToken LogonProcessName ProcessName
+| sort _time
+
+
+``` Q2 - Trigger: PowerShell started with a Base64 encoded command (Sysmon 1).
+      Copy the ProcessGuid and logon_id - they are the pivot fields for Q4, Q6 and Q10. ```
+index=fc405 source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1 Image="*powershell.exe"
+| regex CommandLine="(?i)\s-(e|ec|en\w*)\s+[A-Za-z0-9+/=]{20,}"
+| eval logon_id=lower(LogonId), b64_length=len(CommandLine)
+| table _time host User logon_id IntegrityLevel ProcessGuid ProcessId ParentImage ParentProcessGuid b64_length CommandLine Hashes
+
+
+``` Q3 - What the encoded command really did: Script Block Logging (4104) shows the decoded script.
+      ps_pid ties each script block to the Sysmon ProcessId from Q2 (same host, same second). ```
+index=fc405 source="XmlWinEventLog:Microsoft-Windows-PowerShell/Operational" EventCode=4104
+| rex field=_raw "ProcessID='(?<ps_pid>\d+)'"
+| search ScriptBlockText="*WinUpdCache*" OR ScriptBlockText="*svc_backup*"
+| table _time host ps_pid ScriptBlockId MessageNumber MessageTotal Path ScriptBlockText
+| sort _time
+
+``` Optional cross-check - decode the Base64 yourself (CyberChef: From Base64 -> Decode text UTF-16LE), or in PowerShell:
+    [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('<paste Base64 here>'))  ```
+
+
+``` Q4 - Process tree: every child of the encoded PowerShell, found by ParentProcessGuid (not by time).
+      Process GUIDs are unique per process, so the link holds even if PIDs are reused. ```
+index=fc405 source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
+    [ search index=fc405 source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1 Image="*powershell.exe" CommandLine="*-EncodedCommand*"
+      | fields ProcessGuid
+      | rename ProcessGuid AS ParentProcessGuid ]
+| eval logon_id=lower(LogonId)
+| table _time host ParentProcessGuid ProcessGuid ProcessId Image CommandLine User logon_id IntegrityLevel
+| sort _time
+
+
+``` Q4b - Grandchildren (e.g. net.exe -> net1.exe): everything that ran in the attacker's logon session.
+      Replace 0x00000 with the elevated logon_id from Q1/Q2. ```
+index=fc405 source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1 LogonId="0x00000"
+| eval proc=lower(mvindex(split(Image,"\\"),-1)), parent=lower(mvindex(split(ParentImage,"\\"),-1))
+| table _time parent proc CommandLine ProcessGuid ParentProcessGuid
+| sort _time
+
+
+``` Q5 - Discovery commands (T1033, T1087.001, T1069.001, T1016, T1082) ```
+index=fc405 source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
+| eval proc=lower(mvindex(split(Image,"\\"),-1))
+| where in(proc, "whoami.exe", "net.exe", "net1.exe", "ipconfig.exe", "systeminfo.exe")
+| eval logon_id=lower(LogonId)
+| table _time host User logon_id ParentImage proc CommandLine
+| sort _time
+
+
+``` Q6 - Backdoor account: Security account-management events (4720 created, 4722 enabled,
+      4724 password set, 4738 changed, 4732 added to a local group). ```
+index=fc405 source="XmlWinEventLog:Security" EventCode IN (4720, 4722, 4724, 4738, 4732)
+| eval actor_logon_id=lower(SubjectLogonId)
+| table _time host EventCode SubjectUserName SubjectUserSid actor_logon_id TargetUserName TargetSid MemberSid
+| sort _time
+``` Read it like this: 4720 TargetSid = new account's SID. 4732 TargetSid = S-1-5-32-544 (Administrators)
+    and its MemberSid = that same new SID. Both share actor_logon_id = the attacker's elevated session. ```
+
+
+``` Q7 - Correlation proof: the Security events and the exact Sysmon processes that caused them,
+      joined on logon ID (normalised to lower case) instead of timestamp proximity. ```
+index=fc405 ((source="XmlWinEventLog:Security" EventCode IN (4720, 4732)) OR (source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1 CommandLine="*svc_backup*"))
+| eval logon_id=lower(coalesce(SubjectLogonId, LogonId))
+| eval what=case(
+    EventCode=4720, "Security 4720  account created: ".TargetUserName." (SID ".TargetSid.")",
+    EventCode=4732, "Security 4732  member ".MemberSid." added to ".TargetUserName,
+    EventCode=1,    "Sysmon 1       ".CommandLine)
+| table _time host logon_id ProcessGuid what
+| sort _time
+
+
+``` Q8 - Scheduled task persistence seen from four sources:
+      Security 4698 (task registered, full XML in TaskContent), Task Scheduler 106/140/200/201,
+      Sysmon 1 (schtasks.exe and the task's own powershell.exe), Sysmon 11/13 (task file and TaskCache key). ```
+index=fc405 (
+     (source="XmlWinEventLog:Security" EventCode=4698)
+  OR (source="XmlWinEventLog:Microsoft-Windows-TaskScheduler/Operational" EventCode IN (106, 140, 200, 201))
+  OR (source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1 (CommandLine="*schtasks*" OR CommandLine="*sync.ps1*"))
+  OR (source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode IN (11, 12, 13) (TargetFilename="*WindowsUpdateCacheSync*" OR TargetObject="*WindowsUpdateCacheSync*" OR TargetFilename="*sync.ps1"))
+)
+| eval channel=case(like(source,"%Sysmon%"),"Sysmon", like(source,"%TaskScheduler%"),"TaskScheduler", true(),"Security")
+| eval detail=coalesce(CommandLine, TargetFilename, TargetObject, TaskName)
+| eval actor=coalesce(SubjectUserName, User, UserContext)
+| table _time channel EventCode actor ParentImage detail TaskContent
+| sort _time
+
+
+``` Q9 - Collection, staging and archive (T1005, T1074.001, T1560.001) ```
+index=fc405 source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    ((EventCode=11 TargetFilename="*WinUpdCache*") OR (EventCode=1 Image="*tar.exe"))
+| eval proc=lower(mvindex(split(Image,"\\"),-1))
+| table _time EventCode proc ProcessGuid CommandLine TargetFilename
+| sort _time
+
+
+``` Q10 - UNIFIED UTC TIMELINE (the main slide) - as run for this case.
+      Attacker session: logon IDs 0x30ca7 (filtered) / 0x30c6f (elevated). Noise removed: other Windows tasks,
+      OneDrive's own 4698, conhost/taskhostw helpers, and the launch.ps1 harness script block. ```
+index=fc405 earliest="11/30/2026:01:48:00" latest="11/30/2026:01:52:00" ((source="XmlWinEventLog:Security" ((EventCode=4624 TargetLogonId IN ("0x30c6f","0x30ca7")) OR EventCode IN (4720, 4732) OR (EventCode=4698 TaskName="*WindowsUpdateCacheSync*"))) OR (source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" ((EventCode=1 (LogonId="0x30c6f" OR CommandLine="*sync.ps1*")) OR (EventCode=11 (TargetFilename="*WinUpdCache*" OR TargetFilename="*WindowsUpdateCacheSync*")))) OR (source="XmlWinEventLog:Microsoft-Windows-PowerShell/Operational" EventCode=4104 ScriptBlockText="*WinUpdCache*" NOT ScriptBlockText="*emulation launcher*") OR (source="XmlWinEventLog:Microsoft-Windows-TaskScheduler/Operational" EventCode IN (106, 200, 201) TaskName="*WindowsUpdateCacheSync*"))
+| where NOT (EventCode=1 AND (like(Image,"%conhost.exe") OR like(Image,"%taskhostw.exe")))
+| eval channel=case(like(source,"%Sysmon%"),"Sysmon", like(source,"%PowerShell%"),"PowerShell", like(source,"%TaskScheduler%"),"TaskSched", true(),"Security")
+| eval logon_id=lower(if(EventCode=4624, TargetLogonId, coalesce(LogonId, SubjectLogonId)))
+| rex field=_raw "ProcessID='(?<ps_pid>\d+)'"
+| eval detail=case(channel="Sysmon" AND EventCode=1, mvindex(split(Image,"\\"),-1)." | ".substr(CommandLine,1,110), channel="Sysmon" AND EventCode=11, "file: ".TargetFilename, channel="PowerShell", "decoded script (pid ".ps_pid."): ".substr(replace(ScriptBlockText,"\s+"," "),1,90), channel="TaskSched", "task ".TaskName, EventCode=4624, "logon ".TargetUserName." type ".LogonType, EventCode=4720, "account created ".TargetUserName, EventCode=4732, MemberSid." added to ".TargetUserName, EventCode=4698, "task registered ".TaskName, true(), "event ".EventCode)
+| eval time_utc=strftime(_time,"%H:%M:%S.%3N")
+| table time_utc channel EventCode logon_id detail
+| sort 0 time_utc
+
+
+``` Q10-template - the same unified timeline for YOUR OWN run of the lab.
+      Set the time picker to your attack window, then (optional) add
+      | search logon_id IN ("0x...","0x...") OR channel!="Security"   with the two logon IDs from Q1 to cut noise. ```
+index=fc405 (
+     (source="XmlWinEventLog:Security" EventCode IN (4624, 4672, 4720, 4722, 4724, 4732, 4698))
+  OR (source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode IN (1, 11, 13))
+  OR (source="XmlWinEventLog:Microsoft-Windows-PowerShell/Operational" EventCode=4104)
+  OR (source="XmlWinEventLog:Microsoft-Windows-TaskScheduler/Operational" EventCode IN (106, 200, 201))
+)
+| where NOT (EventCode=4624 AND NOT in(TargetUserName, "it.contractor", "svc_backup"))
+| where NOT (EventCode=4672 AND NOT in(SubjectUserName, "it.contractor", "svc_backup"))
+| where isnull(Image) OR NOT like(Image, "%Splunk%")
+| eval channel=case(like(source,"%Sysmon%"),"Sysmon", like(source,"%PowerShell%"),"PowerShell", like(source,"%TaskScheduler%"),"TaskSched", true(),"Security")
+| eval logon_id=lower(if(EventCode=4624, TargetLogonId, coalesce(LogonId, SubjectLogonId)))
+| eval detail=case(
+    channel="Sysmon" AND EventCode=1,  "PROCESS  ".mvindex(split(Image,"\\"),-1)."  |  ".CommandLine,
+    channel="Sysmon" AND EventCode=11, "FILE     ".mvindex(split(Image,"\\"),-1)." wrote ".TargetFilename,
+    channel="Sysmon" AND EventCode=13, "REGISTRY ".TargetObject,
+    channel="PowerShell",              "SCRIPT   ".substr(replace(ScriptBlockText, "\s+", " "), 1, 140),
+    channel="TaskSched",               "TASK     ".TaskName." (event ".EventCode.")",
+    EventCode=4624,                    "LOGON    ".TargetUserName." type ".LogonType." new logon ".lower(TargetLogonId),
+    EventCode=4672,                    "PRIVS    special privileges for ".SubjectUserName,
+    EventCode=4720,                    "ACCOUNT  created ".TargetUserName." ".TargetSid,
+    EventCode=4722,                    "ACCOUNT  enabled ".TargetUserName,
+    EventCode=4724,                    "ACCOUNT  password set for ".TargetUserName,
+    EventCode=4732,                    "GROUP    ".MemberSid." added to ".TargetUserName,
+    EventCode=4698,                    "TASK     registered ".TaskName." by ".SubjectUserName,
+    true(),                            "EVENT    ".EventCode)
+| eval time_utc=strftime(_time, "%Y-%m-%d %H:%M:%S.%3N")
+| table time_utc channel EventCode logon_id ProcessGuid detail
+| sort 0 _time
+
+
+``` Q11 - Same process, two independent sources: Sysmon 1 vs Security 4688.
+      4688 stores the PID in hex, Sysmon in decimal - convert before comparing. ```
+index=fc405 ((source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1) OR (source="XmlWinEventLog:Security" EventCode=4688)) CommandLine="*svc_backup*"
+| eval pid_dec=if(EventCode=4688, tonumber(replace(NewProcessId, "0x", ""), 16), ProcessId)
+| eval image=coalesce(Image, NewProcessName), logon_id=lower(coalesce(LogonId, SubjectLogonId))
+| eval channel=if(EventCode=4688, "Security 4688", "Sysmon 1")
+| table _time channel pid_dec image logon_id CommandLine
+| sort _time pid_dec
+
+
+``` Q12 - IOC summary: files the intrusion left behind (add SHA256 from SHA256_manifest.csv) ```
+index=fc405 source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=11 (TargetFilename="*WinUpdCache*" OR TargetFilename="*WindowsUpdateCacheSync*")
+| eval writer=mvindex(split(Image,"\\"),-1)
+| stats min(_time) AS first_seen values(writer) AS written_by count BY TargetFilename
+| eval first_seen=strftime(first_seen, "%Y-%m-%d %H:%M:%S UTC")
+| sort first_seen

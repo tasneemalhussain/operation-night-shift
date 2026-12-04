@@ -1,0 +1,9 @@
+# Normalise ordinary text files
+* text=auto
+
+# Evidence must stay byte-for-byte identical, or its SHA256 hashes stop matching
+case/evidence/** -text
+
+*.png binary
+*.pdf binary
+*.zip binary

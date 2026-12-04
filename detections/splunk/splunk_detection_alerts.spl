@@ -1,0 +1,49 @@
+``` ============================================================================================
+Operation Night Shift - proposed detection rules (save each as a Splunk alert:
+Search > Save As > Alert, run every 5 minutes over the last 15 minutes, trigger when results > 0).
+In this case they would have fired at: D0 01:48:24, D1 01:50:10, D2 01:50:35, D3 01:50:56, D4 01:51:21 (UTC).
+These are the "Detection rules / SIEM alerts" part of the response recommendations.
+============================================================================================ ```
+
+
+``` D0 - Vendor account logon outside the approved maintenance window (T1078.003).
+      Example window: Sundays 06:00-10:00 UTC. Adjust the day and hours to the real contract. ```
+index=fc405 source="XmlWinEventLog:Security" EventCode=4624 TargetUserName="it.contractor" LogonType IN (2, 10)
+| eval wday=strftime(_time, "%a"), hour=tonumber(strftime(_time, "%H"))
+| where NOT (wday="Sun" AND hour>=6 AND hour<10)
+| table _time host TargetUserName LogonType TargetLogonId IpAddress
+
+
+``` D1 - Encoded PowerShell command line (T1059.001, T1027.010) ```
+index=fc405 source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1 Image="*powershell.exe"
+| regex CommandLine="(?i)\s-(e|ec|en\w*)\s+[A-Za-z0-9+/=]{20,}"
+| table _time host User ParentImage CommandLine ProcessGuid
+
+
+``` D2 - New local account that becomes a local administrator within 15 minutes (T1136.001 + T1098.007).
+      Short form shown on the slides:
+      index=fc405 EventCode IN (4720, 4732) | eval sid=if(EventCode=4720, TargetSid, MemberSid)
+      | stats values(EventCode) AS codes values(TargetSid) AS groups range(_time) AS secs BY host sid
+      | where mvcount(codes)=2 AND isnotnull(mvfind(groups, "S-1-5-32-544")) AND secs<=900 ```
+index=fc405 source="XmlWinEventLog:Security" EventCode IN (4720, 4732)
+| eval account_sid=if(EventCode=4720, TargetSid, MemberSid)
+| eval group_sid=if(EventCode=4732, TargetSid, null())
+| eval account_name=if(EventCode=4720, TargetUserName, null())
+| stats min(_time) AS first max(_time) AS last values(EventCode) AS codes values(group_sid) AS groups values(account_name) AS account values(SubjectUserName) AS actor BY host account_sid
+| where mvcount(codes)=2 AND isnotnull(mvfind(groups, "S-1-5-32-544")) AND (last - first) <= 900
+| eval first=strftime(first, "%Y-%m-%d %H:%M:%S"), last=strftime(last, "%Y-%m-%d %H:%M:%S")
+
+
+``` D3 - Scheduled task registered whose action runs PowerShell or a script from a user-writable folder (T1053.005) ```
+index=fc405 source="XmlWinEventLog:Security" EventCode=4698
+| search TaskContent="*powershell*" AND (TaskContent="*ProgramData*" OR TaskContent="*Users*Public*" OR TaskContent="*AppData*")
+| table _time host SubjectUserName SubjectLogonId TaskName TaskContent
+
+
+``` D4 - Archive created by a built-in or common archiver inside a staging folder (T1560.001, T1074.001) ```
+index=fc405 source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=11
+    (TargetFilename="*.zip" OR TargetFilename="*.7z" OR TargetFilename="*.rar")
+    (TargetFilename="*ProgramData*" OR TargetFilename="*Users*Public*")
+| eval writer=lower(mvindex(split(Image,"\\"),-1))
+| where in(writer, "tar.exe", "powershell.exe", "7z.exe", "rar.exe", "winrar.exe", "cmd.exe")
+| table _time host writer TargetFilename ProcessGuid

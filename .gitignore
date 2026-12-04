@@ -1,0 +1,21 @@
+# Written by the lab scripts when you run them
+attack_window.txt
+Evidence_*Z/
+
+# Raw event logs live in the GitHub release (evtx_raw_logs.zip), not in the repo
+case/evidence/raw_logs/
+*.evtx
+evtx_raw_logs.zip
+
+# Sysmon is downloaded from Microsoft Sysinternals, not redistributed here
+Sysmon*.exe
+Sysmon*.zip
+Eula.txt
+
+# Videos go in the release too
+*.mp4
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store

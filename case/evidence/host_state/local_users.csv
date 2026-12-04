@@ -1,0 +1,8 @@
+"Name","Enabled","SID","Description","PasswordLastSet","LastLogon"
+"Administrator","False","S-1-5-21-3093295615-878022802-510042919-500","Built-in account for administering the computer/domain",,
+"analyst","True","S-1-5-21-3093295615-878022802-510042919-1001","","11/29/2026 4:43:57 PM","11/29/2026 5:55:53 PM"
+"DefaultAccount","False","S-1-5-21-3093295615-878022802-510042919-503","A user account managed by the system.",,
+"Guest","False","S-1-5-21-3093295615-878022802-510042919-501","Built-in account for guest access to the computer/domain",,
+"it.contractor","True","S-1-5-21-3093295615-878022802-510042919-1002","External IT vendor - monthly maintenance","11/29/2026 5:38:50 PM","11/29/2026 5:53:42 PM"
+"svc_backup","True","S-1-5-21-3093295615-878022802-510042919-1003","","11/29/2026 5:50:35 PM",
+"WDAGUtilityAccount","False","S-1-5-21-3093295615-878022802-510042919-504","A user account managed and used by the system for Windows Defender Application Guard scenarios.","11/30/2026 3:31:25 AM",

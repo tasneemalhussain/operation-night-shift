@@ -1,0 +1,37 @@
+title: Scheduled Task Created To Run PowerShell From A User-Writable Folder
+id: 451a3263-6633-4444-a8f1-73c9bd6e1416
+status: experimental
+description: |
+  Detects schtasks.exe /create where the task action starts PowerShell and points into a
+  folder any user can write to (ProgramData, Users\Public, AppData, Temp).
+  Matches the WindowsUpdateCacheSync task in "Operation Night Shift".
+references:
+  - https://attack.mitre.org/techniques/T1053/005/
+  - https://attack.mitre.org/techniques/T1036/004/
+author: Tasneem Waleed
+date: 2026-11-30
+tags:
+  - attack.persistence
+  - attack.execution
+  - attack.t1053.005
+  - attack.t1036.004
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    Image|endswith: '\schtasks.exe'
+  selection_create:
+    CommandLine|contains: '/create'
+  selection_ps:
+    CommandLine|contains: 'powershell'
+  selection_path:
+    CommandLine|contains:
+      - '\ProgramData\'
+      - '\Users\Public\'
+      - '\AppData\'
+      - '\Temp\'
+  condition: all of selection_*
+falsepositives:
+  - Software updaters that keep helper scripts in ProgramData
+level: high

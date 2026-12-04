@@ -1,0 +1,26 @@
+title: Account Added To Local Administrators Group
+id: 1c424aec-102d-4acb-bb7a-6d26ff53d75d
+status: experimental
+description: |
+  Detects a member being added to the built-in local Administrators group (S-1-5-32-544).
+  In "Operation Night Shift" the newly created svc_backup account was added seconds after creation.
+references:
+  - https://attack.mitre.org/techniques/T1098/007/
+  - https://attack.mitre.org/techniques/T1136/001/
+author: Tasneem Waleed
+date: 2026-11-30
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1098.007
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4732
+    TargetSid: 'S-1-5-32-544'
+  condition: selection
+falsepositives:
+  - Planned admin onboarding by IT (check against change tickets)
+level: high

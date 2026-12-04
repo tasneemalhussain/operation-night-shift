@@ -1,0 +1,44 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261129174935
+Username: FIN-WS01\it.contractor
+RunAs User: FIN-WS01\it.contractor
+Configuration Name: 
+Machine: FIN-WS01 (Microsoft Windows NT 10.0.19045.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+Process ID: 1800
+PSVersion: 5.1.19041.3803
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.3803
+BuildVersion: 10.0.19041.3803
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+**********************
+Command start time: 20261129174948
+**********************
+PS C:\Windows\system32> cd C:\FC405_Kit\02_simulation
+
+**********************
+Command start time: 20261129174955
+**********************
+PS C:\FC405_Kit\02_simulation> Set-ExecutionPolicy -Scope Process Bypass -Force
+
+**********************
+Command start time: 20261129175010
+**********************
+PS C:\FC405_Kit\02_simulation> .\launch.ps1
+Attack window START (UTC): 2026-11-30 01:50:10
+Running as: FIN-WS01\it.contractor
+Payload running hidden - please wait about 2 minutes...
+Attack window END   (UTC): 2026-11-30 01:51:26
+  PASS  Phase 2  diag.txt (discovery output)
+  PASS  Phase 3  svc_backup account exists
+  PASS  Phase 3  svc_backup is an admin
+  PASS  Phase 4  WindowsUpdateCacheSync task
+  PASS  Phase 4  hb.log (task actually ran)
+  PASS  Phase 5  wuc_cache.zip (staged data)
+  PASS  Phase 5  stage folder deleted
+Saved the attack window to C:\FC405_Kit\02_simulation\attack_window.txt - use it for the Splunk time range.

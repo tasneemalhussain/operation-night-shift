@@ -1,0 +1,36 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261129173835
+Username: FIN-WS01\analyst
+RunAs User: FIN-WS01\analyst
+Configuration Name: 
+Machine: FIN-WS01 (Microsoft Windows NT 10.0.19045.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+Process ID: 6020
+PSVersion: 5.1.19041.3803
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.3803
+BuildVersion: 10.0.19041.3803
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+**********************
+Command start time: 20261129173839
+**********************
+PS C:\Windows\system32> cd C:\FC405_Kit\02_simulation
+Set-ExecutionPolicy -Scope Process Bypass -Force
+.\stage0_prep.ps1
++ it.contractor created and added to Administrators
++ Fake finance files written to C:\Users\Public\Documents\Finance
+
+Name                        Length LastWriteTime
+----                        ------ -------------
+Budget_2027_DRAFT.csv          327 11/29/2026 5:38:51 PM
+Payroll_Q3_2026.csv           2906 11/29/2026 5:38:51 PM
+Vendor_Payments_Dec2026.csv    574 11/29/2026 5:38:51 PM
+
+
+
+Next: sign in ONCE as it.contractor (creates its profile), sign out, then take the "pre-attack" snapshot.
